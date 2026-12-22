@@ -1,0 +1,31 @@
+name: Auto Sync Upstream
+
+"on":
+  schedule:
+    # Daily at 04:17 Asia/Shanghai (20:17 UTC)
+    - cron: "17 20 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync main from upstream
+    runs-on: ubuntu-latest
+    if: ${{ github.event.repository.fork }}
+    steps:
+      - name: Merge upstream into main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "Syncing ${GITHUB_REPOSITORY} main from upstream..."
+          if ! gh api --method POST "repos/${GITHUB_REPOSITORY}/merge-upstream" -f branch=main; then
+            echo "::error::自动同步失败：可能与上游有合并冲突，或上游更新了 workflow 文件而默认令牌无权同步。请到仓库页面手动 Sync fork 处理。"
+            exit 1
+          fi
+          echo "Sync finished."
